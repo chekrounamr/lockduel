@@ -174,6 +174,8 @@ textarea{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(
 .fb{font-family:var(--mono);font-size:12px;color:var(--muted);margin-left:auto;white-space:nowrap}
 .fb.win{color:var(--good)}
 @media (max-width:520px){.fb:not(.win){display:none}}
+@media (max-width:460px){.fb.win{display:none}}
+@media (max-width:350px){.row:not(.compact){gap:6px;padding:7px 8px}.row:not(.compact) .slots{gap:4px}.row:not(.compact) .slot{width:27px}.row-n{width:16px}}
 .row.cracked{border-color:var(--good)}
 .row.compact{padding:4px 8px;gap:8px}
 .row.compact .slot{width:22px;height:26px;font-size:14px;border-radius:5px}
@@ -574,6 +576,9 @@ function startDaily(){
   if(r){showDailyResult(k,r);return;}
   const code=randCode(DAILY.len,DAILY.pool,DAILY.rep,seeded('vaultbreak-'+k));
   G=newSolo({daily:k,len:DAILY.len,pool:DAILY.pool,rep:DAILY.rep,max:DAILY.max,timer:0,target:code});
+  /* One attempt a day: leaving and coming back picks up where you stopped. */
+  const now=store.get('dailyNow',null);
+  if(now&&now.k===k&&Array.isArray(now.g))now.g.filter(g=>validCode(g,DAILY.len,DAILY.pool,DAILY.rep)&&g!==code).slice(0,DAILY.max-1).forEach(g=>G.players[0].guesses.push({g,fb:score(code,g)}));
   ACTIVE='play';show('scr-play');renderPlay();
 }
 function shareText(k,r){
@@ -587,7 +592,7 @@ function showDailyResult(k,r,fresh){
   modal({eyebrow:'Daily vault · '+k,title:r.won?'Cracked':'Locked out',open:r.won,fresh,
     text:(r.won?'Opened in '+r.used+(r.used===1?' try':' tries')+'.':'You ran out of tries.')+' Streak: '+s.cur+' · best '+s.best+'. A new vault opens at midnight.',
     body,reveal:r.code?[['Combination',r.code]]:[],
-    buttons:[{label:'Copy result',fn:()=>{const ok=()=>toast('Result copied. Paste it anywhere.');try{copyText(txt).then(ok,()=>{ta.select();toast('Press Ctrl+C to copy');});}catch(e){ta.select();toast('Press Ctrl+C to copy');}}},{label:'Main menu',fn:goMenu}]});
+    buttons:[{label:'Copy result',fn:()=>{const ok=()=>toast('Result copied. Paste it anywhere.');try{copyText(txt).then(ok,()=>{ta.select();toast('Could not copy. The text is selected, so you can copy it yourself.');});}catch(e){ta.select();toast('Could not copy. The text is selected, so you can copy it yourself.');}}},{label:'Main menu',fn:goMenu}]});
 }
 
 /* ---------- game state ---------- */
@@ -641,11 +646,11 @@ function pressDigit(d){const t=activeInput();if(!t||t.arr.length>=t.len||+d>=t.p
 function pressBack(){const t=activeInput();if(!t||!t.arr.length)return;t.arr.pop();t.redraw();}
 function pressEnter(){const t=activeInput();if(!t||t.arr.length!==t.len)return;t.enter();}
 document.addEventListener('keydown',e=>{
-  if(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA'))return;
+  if(e.ctrlKey||e.metaKey||e.altKey||(e.target&&(e.target.tagName==='INPUT'||e.target.tagName==='TEXTAREA')))return;
   if(!$('#modal').hidden){if(e.key==='Escape'&&MODAL_DISMISS){closeModal();}return;}
   if(/^[0-9]$/.test(e.key)){pressDigit(e.key);e.preventDefault();}
   else if(e.key==='Backspace'){pressBack();e.preventDefault();}
-  else if(e.key==='Enter'){if(activeInput()){pressEnter();e.preventDefault();}}
+  else if(e.key==='Enter'){const t=activeInput(),onButton=e.target&&e.target.closest&&e.target.closest('button');if(t&&(t.arr.length===t.len||!onButton)){pressEnter();e.preventDefault();}}
 });
 function renderPad(box,o){
   box.replaceChildren();
@@ -727,6 +732,7 @@ function submitGuess(){
   G.input=[];
   if(G.mode==='campaign'){
     const fb=score(G.target,g);G.players[0].guesses.push({g,fb});markFresh(0,G.players[0].guesses.length-1);SFX.pins(fb,G.len);
+    if(G.daily)store.set('dailyNow',{k:G.daily,g:G.players[0].guesses.map(x=>x.g)});
     if(fb[0]!==G.len&&!G.daily&&LEVELS[G.level].world===0)coachAfter(g,fb);
     if(fb[0]===G.len)finishSolo(true);else if(G.players[0].guesses.length>=G.max)finishSolo(false,'Out of tries');
     renderPlay();return;
@@ -763,8 +769,19 @@ function listWords(a){a=a.map(String);return a.length<2?a.join(''):a.slice(0,-1)
 function solveList(){
   const gs=G.players[0].guesses.filter(g=>g.fb);
   if(spaceSize(G.len,G.pool,G.rep)<=200000){assistInfo(0);return G.cands[0].list;}
-  const out=[];const rec=s=>{if(s.length===G.len){for(const g of gs)if(!consistent(s,g.g,g.fb))return;out.push(s);return;}for(let d=0;d<G.pool;d++){const c=String(d);if(!G.rep&&s.includes(c))continue;rec(s+c);}};
-  rec('');return out;
+  /* Too many codes to list first and filter later: build them dial by dial and drop a branch as soon as its gold pins cannot match. */
+  const L=G.len,P=G.pool,out=[],code=new Array(L),have=new Array(P).fill(0);
+  const cl=gs.map(g=>{const n=new Array(P).fill(0),d=g.g.split('').map(Number);d.forEach(x=>n[x]++);return{d,n,gold:g.fb[0],all:g.fb[0]+g.fb[1],got:0};});
+  const rec=k=>{
+    if(k===L){for(const c of cl){let t=0;for(let d=0;d<P;d++)t+=have[d]<c.n[d]?have[d]:c.n[d];if(t!==c.all)return;}out.push(code.join(''));return;}
+    for(let d=0;d<P;d++){
+      if(!G.rep&&have[d])continue;
+      let ok=true;for(const c of cl){if(c.d[k]===d)c.got++;if(c.got>c.gold||c.got+L-1-k<c.gold)ok=false;}
+      if(ok){have[d]++;code[k]=d;rec(k+1);have[d]--;}
+      for(const c of cl)if(c.d[k]===d)c.got--;
+    }
+  };
+  rec(0);return out;
 }
 function deduce(C){
   const ins=[],outs=[],pos=[];
@@ -843,7 +860,7 @@ function useHint(){
   if(!G||G.mode!=='campaign'||G.daily||G.over)return;
   if(G.hint){showHint();return;}
   G.hintUsed=true;SFX.pop();
-  const go=()=>{G.hint=buildHint();renderPlay();showHint();};
+  const game=G,go=()=>{if(G!==game||G.over)return;G.hint=buildHint();renderPlay();showHint();};
   if(spaceSize(G.len,G.pool,G.rep)>200000&&G.players[0].guesses.length){toast('Working through your clues…',1500);setTimeout(go,60);}else go();
 }
 
@@ -994,7 +1011,7 @@ function finishSolo(won,why){
   if(G.over)return;G.over=true;const used=G.players[0].guesses.length;
   if(G.deadline)G.leftAtEnd=Math.max(0,Math.ceil((G.deadline-Date.now())/1000));
   if(G.daily){
-    const d=dailyData();const r={won,used,rows:G.players[0].guesses.map(g=>g.fb),code:G.target};d[G.daily]=r;store.set('daily',d);
+    const d=dailyData();const r={won,used,rows:G.players[0].guesses.map(g=>g.fb),code:G.target};d[G.daily]=r;store.set('daily',d);store.set('dailyNow',null);
     const s=streaks();if(s.cur>store.get('bestStreak',0))store.set('bestStreak',s.cur);
     showDailyResult(G.daily,r,true);return;
   }
@@ -1057,6 +1074,9 @@ const ON={named:null,role:null,code:null,me:null,myCode:null,phase:null,oppHere:
 let lastHosted=null;
 function rememberHosted(h){lastHosted=h;try{sessionStorage.setItem('vaultbreak.hosted',JSON.stringify(h));}catch(e){}}
 function hostedRoom(){if(lastHosted)return lastHosted;try{return JSON.parse(sessionStorage.getItem('vaultbreak.hosted'));}catch(e){return null;}}
+/* A player who reloads tells the other which seat was theirs, so they get it back at once. */
+function lastSeat(role,code){try{const x=JSON.parse(sessionStorage.getItem('vaultbreak.seat.'+role));return x&&x.code===code&&typeof x.id==='string'?x.id:null;}catch(e){return null;}}
+function rememberSeat(role,code,id){try{sessionStorage.setItem('vaultbreak.seat.'+role,JSON.stringify({code,id}));}catch(e){}}
 const REACTS=['👏','😮','😅','🔥','🤔'];
 function setOnlineAvail(state){
   const b=$('#m-online');
@@ -1140,7 +1160,7 @@ const RELAY=(()=>{
     const bye=()=>{if(closed)return;const go=push({bye:true});closed=true;clearInterval(beat);document.removeEventListener('visibilitychange',onShow);removeEventListener('online',onShow);removeEventListener('pagehide',onHide);seen.clear();subs.clear();const end=()=>lines.forEach(l=>l.close());go.then(()=>setTimeout(end,300),end);};
     const onHide=e=>{if(!e.persisted)bye();};
     document.addEventListener('visibilitychange',onShow);addEventListener('online',onShow);addEventListener('pagehide',onHide);
-    return{name,peers,
+    return{name,peers,me:pid,
       presence:async patch=>{const next=Object.assign({},mine);for(const k in patch){if(patch[k]===null)delete next[k];else next[k]=patch[k];}mine=JSON.parse(JSON.stringify(next));await push();},
       onPeers:h=>{subs.add(h);setTimeout(()=>{if(subs.has(h))h({peers:peers()});},0);return()=>subs.delete(h);},
       leave:async()=>bye()};
@@ -1189,6 +1209,7 @@ async function onlineStart(role,code){
     if(back){ON.me.len=back.len;ON.me.rep=back.rep;}else{ON.me.len=+radio('olen')||4;ON.me.rep=$('#on-rep').checked;}
     rememberHosted({code,len:ON.me.len,rep:ON.me.rep});
   }
+  if(named.me){const was=lastSeat(role,code);if(was&&was!==named.me)ON.me.was=was;}
   pushPresence();
   ON.unsub.push(named.onPeers(()=>syncOnline(),()=>{$('#lb-status').textContent='Lost the connection to the room.';toast('Lost the connection to the room.');}));
   $('#lb-code').textContent=code;
@@ -1209,7 +1230,7 @@ $('#lb-copy').onclick=()=>{const c=ON.code||'';try{copyText(c).then(()=>toast('R
 function getOpp(){
   if(!ON.named)return null;const want=ON.role==='host'?'guest':'host';
   const ps=ON.named.peers().filter(p=>!p.sameTab&&p.presence&&p.presence.v===1&&p.presence.role===want);
-  return ps.find(p=>p.peer===ON.oppPeer)||ps[0]||null;
+  return(ON.oppPeer&&ps.find(p=>p.peer!==ON.oppPeer&&p.presence.was===ON.oppPeer))||ps.find(p=>p.peer===ON.oppPeer)||ps[0]||null;
 }
 function validFb(x,len){return Array.isArray(x)&&x.length===2&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&x[0]>=0&&x[1]>=0&&x[0]+x[1]<=len?[x[0],x[1]]:null;}
 function settingsNow(op){
@@ -1224,12 +1245,23 @@ function syncOnline(){
   if(op)ON.oppName=cleanName(op.name,'Opponent');
   const oppName=ON.oppName||'Opponent';
   /* Compare with the last reaction seen, never with this device's clock: clocks differ. */
+  if(op&&ON.lastReact===null)ON.lastReact=op.react?opp.peer+op.react.t:'';
   if(op&&op.react&&Number.isInteger(op.react.e)&&REACTS[op.react.e]&&typeof op.react.t==='number'&&opp.peer+op.react.t!==ON.lastReact){ON.lastReact=opp.peer+op.react.t;toast(oppName+': '+REACTS[op.react.e],2000);SFX.pop();}
+  /* The host names the guest they are playing, so a third person hears the room is full. */
+  if(ON.role==='host'&&opp&&ON.me.vs!==opp.peer){ON.me.vs=opp.peer;pushPresence();}
+  if(ON.role==='guest'&&(ON.phase==='lobby'||ON.phase==='setcode'||ON.phase==='waitready')&&op&&typeof op.vs==='string'){
+    const self=ON.named.peers().find(p=>p.sameTab),myId=ON.named.me||(self&&self.peer);
+    if(myId&&op.vs!==myId){
+      if(ON.phase!=='lobby'){ON.phase='lobby';ON.myCode=null;ON.me.ready=false;ACTIVE=null;pushPresence();show('scr-lobby');}
+      $('#lb-status').textContent='This room already has two players. You will join if a seat opens up.';return;}
+  }
   const S=settingsNow(op);
   const oe=op&&Number.isInteger(op.epoch)?op.epoch:-1;
   if(ON.phase==='lobby'){
-    if(op&&oe>ON.me.epoch){ON.me.epoch=oe;pushPresence();}
-    if(op&&S&&oe===ON.me.epoch){ON.settings=S;ON.phase='setcode';SFX.pop();openOnlineSetter(oppName);}
+    /* Someone already locked in may still be in an earlier game, so ask them for a new round. */
+    const round=op&&op.ready===true?oe+1:oe;
+    if(op&&round>ON.me.epoch){ON.me.epoch=round;pushPresence();}
+    if(op&&S&&round===ON.me.epoch){if(ON.named.me)rememberSeat(ON.role,ON.code,ON.named.me);ON.settings=S;ON.oppPeer=opp.peer;ON.phase='setcode';SFX.pop();openOnlineSetter(oppName);}
     else $('#lb-status').textContent=ON.role==='host'?'Waiting for your friend to join…':'Looking for the host…';
     return;
   }
@@ -1242,6 +1274,7 @@ function syncOnline(){
     if(S)ON.settings=S;closeModal();toast('Starting a fresh game with '+oppName+'.',3000);onlineRematch();return;
   }
   if(ON.phase==='setcode'||ON.phase==='waitready'){
+    if(opp)ON.oppPeer=opp.peer;
     if(op&&oe>ON.me.epoch){ON.me.epoch=oe;pushPresence();}
     const same=op&&oe===ON.me.epoch;
     if(ON.phase==='waitready'&&same&&op.ready===true){startOnlineGame(oppName);return;}
@@ -1307,6 +1340,9 @@ function onlineRematch(){
   ON.myCode=null;ON.phase='setcode';G=null;pushPresence();
   openOnlineSetter(opp?cleanName(opp.presence.name,'Opponent'):'Opponent');syncOnline();
 }
+
+/* An app can stay open overnight: refresh the daily vault when it comes back into view. */
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!$('#scr-menu').hidden)renderDaily();});
 
 /* ---------- Android back button ---------- */
 let backAt=0;
