@@ -19,7 +19,7 @@
 :root{box-sizing:border-box;padding-top:var(--safe-area-inset-top,env(safe-area-inset-top,0px));padding-bottom:var(--safe-area-inset-bottom,env(safe-area-inset-bottom,0px))}body{margin:0}img{max-width:100%}
 </style>
 <title>Lockduel</title>
-<meta name="description" content="A code-cracking logic game: guess a hidden combination of digits from gold and hollow pin clues. Has 40 solo levels with lessons and hints, a daily vault, duels against three bots, pass and play on one device, and online duels by room code. Light steel and brass vault look. Similar to Bulls and Cows.">
+<meta name="description" content="A code-cracking logic game: guess a hidden combination of digits from gold and hollow pin clues. Has 40 solo levels with lessons and hints, a daily vault, duels against three bots, pass and play on one device or online, and online duels by room code. Light steel and brass vault look. Similar to Bulls and Cows.">
 <style>
 /* Layout: one centred console column; screens swap in place. Deliberately single-theme: light brushed steel with brass pins. */
 :root{
@@ -280,7 +280,7 @@ textarea{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(
     <div class="modes">
       <button class="mode" id="m-camp" type="button"><span class="tag">Solo · 40 vaults</span><h3>Heist</h3><p>Padlock to bank core. More dials, fewer tries, and a clock on the big jobs.</p></button>
       <button class="mode" id="m-bot" type="button"><span class="tag">Offline · vs computer</span><h3>Duel a bot</h3><p>Three bots, from rookie to safecracker. Watch them close in on your code.</p></button>
-      <button class="mode" id="m-local" type="button"><span class="tag">Offline · one device</span><h3>Pass &amp; play</h3><p>Two players, one screen. Hide your codes, then take turns.</p></button>
+      <button class="mode" id="m-local" type="button"><span class="tag">One device or online</span><h3>Pass &amp; play</h3><p>Two players take turns. Share one screen, or use two phones online.</p></button>
       <button class="mode" id="m-online" type="button"><span class="tag" id="online-tag">Online · room code</span><h3>Play a friend</h3><p id="online-desc">Open a room, share the code, and duel from anywhere.</p></button>
     </div>
     <div class="how">
@@ -301,7 +301,7 @@ textarea{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(
     <p class="eyebrow">Your record</p><h2>Rap sheet</h2>
     <div class="stats" id="rec-stats"></div>
     <div class="wl" id="rec-wl"></div>
-    <div class="row-btns" style="margin-top:22px"><button class="btn btn-ghost" id="rec-reset" type="button">Reset all progress</button><button class="btn" id="rec-reset-yes" type="button" hidden>Yes, erase everything</button></div>
+    <div class="row-btns" style="margin-top:22px"><button class="btn btn-ghost" id="rec-reset" type="button">Reset all progress</button><button class="btn" id="rec-reset-yes" type="button" hidden>Yes, erase everything</button><button class="btn btn-ghost" id="rec-priv" type="button">Privacy</button></div>
   </section>
 
   <!-- DUEL SETUP -->
@@ -330,6 +330,11 @@ textarea{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(
         <label class="toggle"><input type="checkbox" id="su-rep"> Allow repeated digits</label>
         <div class="row-btns"><button class="btn btn-brass" id="su-go" type="button">Set my code</button><button class="btn btn-ghost" id="su-back" type="button">Back</button></div>
       </div>
+      <div class="card" id="su-online" hidden>
+        <h3>Not in the same place?</h3>
+        <p class="muted">Play the same turn-by-turn duel online, each on your own phone or computer.</p>
+        <div><button class="btn" id="su-on-go" type="button">Take turns online</button></div>
+      </div>
     </div>
   </section>
 
@@ -357,11 +362,17 @@ textarea{font-family:var(--mono);font-size:13px;color:var(--ink);background:var(
   <!-- ONLINE ENTRY -->
   <section class="screen" id="scr-online" hidden>
     <div class="setup">
-      <div><p class="eyebrow">Online</p><h2>Play a friend</h2></div>
+      <div><p class="eyebrow">Online</p><h2 id="on-title">Play a friend</h2></div>
       <p class="note-box" id="on-note">Your friend opens this same Lockduel page (share it with them from the Share menu), picks Play a friend, and types your room code.</p>
       <label class="field"><span>Your name</span><input type="text" id="on-name" maxlength="16" placeholder="Your name"></label>
       <div class="card">
         <h3>Open a room</h3>
+        <div class="field"><span>How you play</span>
+          <div class="seg">
+            <label><input type="radio" name="oturns" id="ot-race" value="race" checked><span>Both at once</span></label>
+            <label><input type="radio" name="oturns" id="ot-turns" value="turns"><span>Take turns</span></label>
+          </div>
+        </div>
         <div class="field"><span>Combination length</span>
           <div class="seg">
             <label><input type="radio" name="olen" id="ol3" value="3"><span>3 dials</span></label>
@@ -620,9 +631,14 @@ function canPlayerGuess(i){
   return len<CAP;
 }
 function viewer(){return G.mode==='local'?G.turn:0;}
+/* Turn-by-turn rooms: whoever starts may be one try ahead, never more. A rival who is finished is never waited for. */
+function myTurnOnline(){
+  if(!G.turns||!canPlayerGuess(1))return true;
+  const a=G.players[0].guesses.length,b=G.players[1].guesses.length;return G.first?a<=b:a<b;
+}
 function canGuessNow(){
   if(!G||G.over||G.busy)return false;
-  if(G.mode==='online'){if(!ON.oppHere)return false;if(G.players[0].guesses.some(g=>!g.fb))return false;}
+  if(G.mode==='online'){if(!ON.oppHere)return false;if(G.players[0].guesses.some(g=>!g.fb))return false;if(!myTurnOnline())return false;}
   return canPlayerGuess(viewer());
 }
 
@@ -691,9 +707,9 @@ function startLevel(i){
 let SETUP=null;
 function openSetup(kind){
   SETUP=kind;
-  $('#su-eyebrow').textContent=kind==='bot'?'Offline · vs computer':'Offline · one device';
+  $('#su-eyebrow').textContent=kind==='bot'?'Offline · vs computer':'One device';
   $('#su-title').textContent=kind==='bot'?'Duel a bot':'Pass & play';
-  $('#su-names').hidden=kind!=='local';$('#su-diff').hidden=kind!=='bot';
+  $('#su-names').hidden=kind!=='local';$('#su-online').hidden=kind!=='local'||!roomApi;$('#su-diff').hidden=kind!=='bot';
   $('#su-p1').value=store.get('p1','');$('#su-p2').value=store.get('p2','');
   show('scr-setup');
 }
@@ -921,8 +937,8 @@ function renderPlay(){
     else if(G.mode==='online'&&!ON.oppHere)msg=G.players[1].name+' left the room. Waiting for them to come back…';
     else if(G.busy)msg=op.name+' is thinking…';
     else if(G.mode==='local'){msg=me.name+"'s turn."+(o.best!=null?' '+op.name+' cracked it in '+o.best+'. Match it to tie.':'');you=true;}
-    else if(can){msg=o.best!=null?op.name+' cracked it in '+o.best+'. Match it to tie.':'Your move.';you=true;}
-    else if(G.mode==='online')msg=G.players[0].guesses.some(g=>!g.fb)?'Waiting for '+op.name+' to check your guess…':o.crack[0]!=null?'You cracked it. Waiting for '+op.name+' to finish…':'Waiting for '+op.name+'…';
+    else if(can){msg=o.best!=null?op.name+' cracked it in '+o.best+'. Match it to tie.':G.turns?'Your turn.':'Your move.';you=true;}
+    else if(G.mode==='online')msg=G.players[0].guesses.some(g=>!g.fb)?'Waiting for '+op.name+' to check your guess…':o.crack[0]!=null?'You cracked it. Waiting for '+op.name+' to finish…':G.turns?op.name+"'s turn…":'Waiting for '+op.name+'…';
     banner.textContent=msg;banner.className='banner'+(you?' you':'');
   }
   renderStats();
@@ -1059,6 +1075,17 @@ $('#t-rec').onclick=()=>{if(ON.named)leaveOnline();openRecord();};
 $('#rec-reset').onclick=()=>{const y=$('#rec-reset-yes');y.hidden=!y.hidden;$('#rec-reset').textContent=y.hidden?'Reset all progress':'Keep my progress';};
 $('#rec-reset-yes').onclick=()=>{store.clear();progress=[];toast('Progress erased');openRecord();renderDaily();};
 
+/* Keep this in step with privacy.html, the full policy the store listing links to. */
+$('#rec-priv').onclick=()=>{
+  const ul=el('ul','facts');
+  ['There are no accounts, ads or tracking.',
+   'Your progress, settings and names stay on this device. If device backup is on, your phone may include them in your own backup.',
+   'Online play sends your nickname, codes, guesses, clues and reactions to the other player through public message servers (EMQX, HiveMQ and Mosquitto). They are encrypted with a key made from the room code, so anyone who has the code could read them.',
+   'Those servers can see your internet address and when you play. The game itself keeps no copy of your matches.',
+   'Use a nickname, not your real name. Reset all progress erases what this device has saved.'].forEach(t=>ul.append(el('li',null,t)));
+  modal({eyebrow:'Lockduel',title:'Privacy',body:ul,dismiss:true,buttons:[{label:'Got it',fn:closeModal}]});
+};
+
 /* ---------- navigation ---------- */
 function goMenu(){if(ON.named)leaveOnline();G=null;CS=null;ACTIVE=null;renderDaily();show('scr-menu');}
 function openMap(){G=null;ACTIVE=null;renderMap();show('scr-map');}
@@ -1067,7 +1094,9 @@ $('#dv-go').onclick=startDaily;
 $('#m-camp').onclick=openMap;
 $('#m-bot').onclick=()=>openSetup('bot');
 $('#m-local').onclick=()=>openSetup('local');
-$('#m-online').onclick=()=>{$('#on-name').value=store.get('name','');$('#on-msg').textContent='';show('scr-online');};
+function openOnline(turns){$('#on-title').textContent=turns?'Pass & play online':'Play a friend';$(turns?'#ot-turns':'#ot-race').checked=true;$('#on-name').value=store.get('name','');$('#on-msg').textContent='';show('scr-online');}
+$('#m-online').onclick=()=>openOnline(false);
+$('#su-on-go').onclick=()=>{$('#ol'+(radio('len')||4)).checked=true;$('#on-rep').checked=$('#su-rep').checked;openOnline(true);};
 $('#pl-quit').onclick=()=>{if(G&&G.mode==='campaign'&&!G.daily)openMap();else goMenu();};
 
 /* ---------- online (room capability, presence only) ---------- */
@@ -1196,7 +1225,7 @@ let joining=false;
 async function onlineStart(role,code){
   if(!roomApi)return;
   /* Typing the code of a room you opened in this tab brings you back as its host. */
-  const h=role==='guest'?hostedRoom():null,back=h&&h.code===code&&[3,4,5].includes(h.len)?{len:h.len,rep:!!h.rep}:null;
+  const h=role==='guest'?hostedRoom():null,back=h&&h.code===code&&[3,4,5].includes(h.len)?{len:h.len,rep:!!h.rep,turns:!!h.turns}:null;
   if(back)role='host';
   const name=cleanName($('#on-name').value,'Player');store.set('name',$('#on-name').value);
   $('#on-msg').textContent='Connecting…';
@@ -1208,14 +1237,14 @@ async function onlineStart(role,code){
   ON.named=named;ON.role=role;ON.code=code;ON.myCode=null;ON.phase='lobby';ON.oppHere=false;ON.lastReact=null;ON.counted=false;ON.oppPeer=null;ON.oppName=null;ON.theirReveal=null;
   ON.me={v:1,role,name,epoch:0,ready:false,guesses:[],fb:[]};
   if(role==='host'){
-    if(back){ON.me.len=back.len;ON.me.rep=back.rep;}else{ON.me.len=+radio('olen')||4;ON.me.rep=$('#on-rep').checked;}
-    rememberHosted({code,len:ON.me.len,rep:ON.me.rep});
+    if(back){ON.me.len=back.len;ON.me.rep=back.rep;ON.me.turns=back.turns;}else{ON.me.len=+radio('olen')||4;ON.me.rep=$('#on-rep').checked;ON.me.turns=radio('oturns')==='turns';}
+    rememberHosted({code,len:ON.me.len,rep:ON.me.rep,turns:ON.me.turns});
   }
   if(named.me){const was=lastSeat(role,code);if(was&&was!==named.me)ON.me.was=was;}
   pushPresence();
   ON.unsub.push(named.onPeers(()=>syncOnline(),()=>{$('#lb-status').textContent='Lost the connection to the room.';toast('Lost the connection to the room.');}));
   $('#lb-code').textContent=code;
-  $('#lb-settings').textContent=role==='host'?(ON.me.len+' dials · '+(ON.me.rep?'repeats allowed':'no repeats')):'Settings come from the host.';
+  $('#lb-settings').textContent=role==='host'?(ON.me.len+' dials · '+(ON.me.rep?'repeats allowed':'no repeats')+' · '+(ON.me.turns?'take turns':'both guess at once')):'Settings come from the host.';
   $('#lb-status').textContent=role==='host'?'Waiting for your friend to join…':'Looking for the host…';
   ACTIVE=null;show('scr-lobby');syncOnline();
 }
@@ -1236,8 +1265,8 @@ function getOpp(){
 }
 function validFb(x,len){return Array.isArray(x)&&x.length===2&&Number.isInteger(x[0])&&Number.isInteger(x[1])&&x[0]>=0&&x[1]>=0&&x[0]+x[1]<=len?[x[0],x[1]]:null;}
 function settingsNow(op){
-  if(ON.role==='host')return{len:ON.me.len,rep:!!ON.me.rep};
-  if(op&&[3,4,5].includes(op.len))return{len:op.len,rep:!!op.rep};
+  if(ON.role==='host')return{len:ON.me.len,rep:!!ON.me.rep,turns:!!ON.me.turns};
+  if(op&&[3,4,5].includes(op.len))return{len:op.len,rep:!!op.rep,turns:!!op.turns};
   return null;
 }
 function syncOnline(){
@@ -1296,27 +1325,31 @@ function syncOnline(){
     G.players[1].guesses=theirs.map((g,i)=>({g,fb:myFb[i]}));
     G.players[1].name=oppName;
     const theirFb=same&&Array.isArray(op.fb)?op.fb:[];
-    const prev=G.players[0].guesses;
+    const prev=G.players[0].guesses,seenTries=G.seenTries||0;G.seenTries=theirs.length;
     G.players[0].guesses=ON.me.guesses.map((g,i)=>({g,fb:validFb(theirFb[i],L)||(prev[i]&&prev[i].fb)||null}));
     const last=G.players[0].guesses.length-1;
     if(last>=0&&G.players[0].guesses[last].fb&&!(prev[last]&&prev[last].fb))SFX.pins(G.players[0].guesses[last].fb,L);
     const o=outcome();
     if(o.over&&!G.over){G.over=true;ON.phase='over';ON.me.reveal=ON.myCode;pushPresence();
       if(!ON.counted){ON.counted=true;const r=!o.winners.length||o.winners.length===2?2:o.winners[0]===0?0:1;bumpStat(s=>{s.online[r]++;});}}
+    if(G.turns&&!G.over&&theirs.length>seenTries&&canGuessNow()){const f=myFb[theirs.length-1];SFX.pop();toast(oppName+': '+f[0]+' locked, '+f[1]+' loose. Your turn.',2600);}
     renderPlay();
     if(ON.phase==='over')showOnlineResult(op,oe,oppName,o);
   }
 }
 function openOnlineSetter(oppName){
   const S=ON.settings;
-  openCodeSetter({len:S.len,pool:10,rep:S.rep,eyebrow:'Online · room '+ON.code,title:'Your combination',sub:oppName+' will try to crack it. '+S.len+' dials, '+(S.rep?'repeats allowed':'no repeats')+'.',
+  openCodeSetter({len:S.len,pool:10,rep:S.rep,eyebrow:'Online · room '+ON.code,title:'Your combination',sub:oppName+' will try to crack it. '+S.len+' dials, '+(S.rep?'repeats allowed':'no repeats')+'. '+(S.turns?'You take turns.':'You both guess at once.'),
     cancel:goMenu,onLock:code=>{ON.myCode=code;ON.me.ready=true;ON.phase='waitready';pushPresence();syncOnline();}});
 }
 function startOnlineGame(oppName){
   const S=ON.settings;
-  G=duelBase({mode:'online',len:S.len,pool:10,rep:S.rep,players:[{name:'You',guesses:[]},{name:oppName,guesses:[]}]});
+  /* The host starts the first round, then the start alternates with every rematch. */
+  G=duelBase({mode:'online',len:S.len,pool:10,rep:S.rep,turns:S.turns,first:(ON.role==='host')===(ON.me.epoch%2===0),players:[{name:'You',guesses:[]},{name:oppName,guesses:[]}]});
   const opp=getOpp();ON.oppPeer=opp?opp.peer:null;ON.theirReveal=null;
-  ON.phase='play';ON.counted=false;ACTIVE='play';show('scr-play');SFX.pop();syncOnline();
+  ON.phase='play';ON.counted=false;ACTIVE='play';show('scr-play');SFX.pop();
+  if(S.turns)toast(G.first?'You go first.':oppName+' goes first.',2600);
+  syncOnline();
 }
 function showOnlineResult(op,oe,oppName,o){
   let title,text,won=null;
