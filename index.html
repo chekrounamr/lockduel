@@ -815,7 +815,7 @@ class Bot{
 const BOTNAME={easy:'Rookie',medium:'Locksmith',hard:'Safecracker'};
 
 /* ---------- stats ---------- */
-function getStats(){const s=store.get('stats',null)||{};s.bot=s.bot||{};['easy','medium','hard'].forEach(k=>{if(!Array.isArray(s.bot[k]))s.bot[k]=[0,0,0];});if(!Array.isArray(s.online))s.online=[0,0,0];s.local=s.local||0;return s;}
+function getStats(){let s=store.get('stats',null);if(!s||typeof s!=='object')s={};if(!s.bot||typeof s.bot!=='object')s.bot={};['easy','medium','hard'].forEach(k=>{if(!Array.isArray(s.bot[k]))s.bot[k]=[0,0,0];});if(!Array.isArray(s.online))s.online=[0,0,0];s.local=s.local||0;return s;}
 function bumpStat(fn){const s=getStats();fn(s);store.set('stats',s);}
 
 /* ---------- campaign ---------- */
@@ -1826,6 +1826,7 @@ async function onlineStart(role,code){
   $('#lb-code').textContent=code;
   $('#lb-settings').textContent=role==='host'?(ON.me.len+' dials · '+(ON.me.rep?'repeats allowed':'no repeats')+' · '+(ON.me.same?'take turns on the same code':ON.me.turns?'take turns':'both guess at once')):'Settings come from the host.';
   $('#lb-status').textContent=role==='host'?'Waiting for your friend to join…':'Looking for the host…';
+  ON.late=false;if(role==='guest')setTimeout(()=>{if(ON.named===named&&ON.phase==='lobby'&&!ON.oppHere){ON.late=true;syncOnline();}},8000);
   ACTIVE=null;show('scr-lobby');syncOnline();
 }
 function leaveOnline(){ON.unsub.forEach(u=>{try{u();}catch(e){}});ON.unsub=[];if(ON.named)ON.named.leave().catch(()=>{});ON.named=null;ON.phase=null;ON.me=null;ON.myCode=null;}
@@ -1874,7 +1875,7 @@ function syncOnline(){
     const round=op&&op.ready===true?oe+1:oe;
     if(op&&round>ON.me.epoch){ON.me.epoch=round;pushPresence();}
     if(op&&S&&round===ON.me.epoch){if(ON.named.me)rememberSeat(ON.role,ON.code,ON.named.me);ON.settings=S;ON.oppPeer=opp.peer;SFX.pop();beginRound(oppName);}
-    else $('#lb-status').textContent=ON.role==='host'?'Waiting for your friend to join…':'Looking for the host…';
+    else $('#lb-status').textContent=ON.role==='host'?'Waiting for your friend to join…':ON.late?'Nobody is in room '+ON.code+' yet. Check the code with your friend, or wait here for them.':'Looking for the host…';
     return;
   }
   /* A different page in the opponent's seat has no game state: start a fresh game together. */
