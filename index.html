@@ -284,8 +284,24 @@ button.row{width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}
 .facts li{font-size:15px}
 .suggest{display:flex;align-items:center;gap:12px;background:var(--well);border-radius:12px;padding:12px 14px}
 .suggest b{font-family:var(--mono);font-size:26px;letter-spacing:.3em}
-.reacts{display:flex;gap:6px;flex-wrap:wrap}
-.reacts button{width:40px;height:40px;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:20px}
+.reacts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:6px}
+.chat-btn{position:relative;flex:none}.chat-btn svg{width:22px;height:22px}
+.c-n{position:absolute;top:-6px;right:-6px;min-width:18px;height:18px;box-sizing:border-box;padding:0 4px;border-radius:9px;background:var(--bad);color:#fff;font:600 12px/18px var(--body);text-align:center}
+#cs-cancel+.chat-btn{width:46px;height:46px}
+.chat{position:fixed;inset:0;z-index:40;background:#1c232a59;display:flex;align-items:flex-end;justify-content:center}
+.chat-box{background:var(--panel);border-radius:18px 18px 0 0;width:min(520px,100%);height:min(560px,78%);box-sizing:border-box;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px;animation:chatIn .2s ease-out}
+@keyframes chatIn{from{transform:translateY(30px);opacity:.3}}
+@media (min-width:821px){.chat{justify-content:flex-end;padding:16px}.chat-box{width:380px;border-radius:18px}}
+.ch-top{display:flex;align-items:center;gap:8px}.ch-top h2{flex:1;min-width:0;font-size:24px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ch-top .btn{padding:9px 11px;font-size:14px;white-space:nowrap}
+.ch-log{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;display:flex;flex-direction:column;gap:6px;padding:2px}
+.ch-log p{margin:0;max-width:82%;padding:8px 12px;border-radius:14px;background:var(--well);color:var(--ink);font-size:16px;line-height:1.35;overflow-wrap:anywhere;align-self:flex-start;user-select:text;-webkit-user-select:text}
+.ch-log p:first-child{margin-top:auto}
+.ch-log p.me{align-self:flex-end;background:#f3dfb0}.ch-log p.emo{background:none;padding:0 4px;font-size:34px;line-height:1.2}
+.ch-log p.tip{align-self:center;background:none;text-align:center;color:var(--muted);font-size:14px}
+.ch-note{margin:0;font-size:14px;color:var(--bad)}.ch-note:empty{display:none}
+.ch-form{display:flex;gap:8px}.ch-form input{flex:1;min-width:0;font-size:16px}
+@media (max-height:420px){.chat-box{height:100%;border-radius:0}#ch-emo{display:none}}
+.reacts button{width:100%;min-width:0;height:40px;padding:0;border-radius:10px;border:1px solid var(--line);background:var(--panel2);font-size:20px}
 @media (hover:hover) and (pointer:fine){.reacts button:hover{border-color:var(--brass)}}
 
 /* lobby */
@@ -366,7 +382,7 @@ body{overflow-x:clip}
   .playbar.duel .pb-title{display:none}.playbar.duel .pb-stat{flex:1;min-width:0}.playbar.duel .pb-stat span{max-width:100%;overflow:hidden;text-overflow:ellipsis}
 }
 @media (max-width:520px){.row.named,.sheet .row{gap:3px 6px}.row.named .row-n{width:14px}.row.named .fb,.sheet .row .fb{min-width:86px}.sheet .row{padding-inline:0}.sheet .row .row-n{display:none}}
-@media (prefers-reduced-motion:reduce){.dial,.padlock .shackle,.meter .bar i{transition:none}.padlock.shut,.fresh,.fresh .pin,.sheet,.slot.drop,.stars .on,.prize.shine::after,.enter,.f-solved .slot,.v-name,.v-prize::before,.v-prize::after{animation:none}}
+@media (prefers-reduced-motion:reduce){.dial,.padlock .shackle,.meter .bar i{transition:none}.padlock.shut,.fresh,.fresh .pin,.sheet,.slot.drop,.stars .on,.prize.shine::after,.enter,.f-solved .slot,.v-name,.v-prize::before,.v-prize::after,.chat-box{animation:none}}
 </style>
 </head>
 <body>
@@ -498,7 +514,7 @@ body{overflow-x:clip}
       <div><p class="eyebrow" id="cs-eyebrow">Hide your combination</p><h2 id="cs-title"></h2><p class="muted" id="cs-sub" style="margin-top:8px"></p></div>
       <div class="slots big" id="cs-slots"></div>
       <div class="pad" id="cs-pad"></div>
-      <div class="row-btns"><button class="btn" id="cs-rand" type="button">Random</button><button class="btn btn-brass" id="cs-lock" type="button">Lock code</button><button class="btn btn-ghost" id="cs-cancel" type="button">Cancel</button></div>
+      <div class="row-btns"><button class="btn" id="cs-rand" type="button">Random</button><button class="btn btn-brass" id="cs-lock" type="button">Lock code</button><button class="btn btn-ghost" id="cs-cancel" type="button">Cancel</button><button class="icon-btn chat-btn" type="button" aria-label="Chat" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#1c232a" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><i class="c-n" hidden></i></button></div>
       <p class="wait" id="cs-wait" aria-live="polite"></p>
     </div>
   </section>
@@ -546,7 +562,7 @@ body{overflow-x:clip}
       </div>
       <div class="card">
         <h3>Join a room</h3>
-        <label class="field"><span>Room code</span><input type="text" id="on-code" maxlength="8" placeholder="e.g. k7qm" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
+        <label class="field"><span>Room code</span><input type="text" id="on-code" maxlength="8" placeholder="e.g. k7qm3x" autocomplete="off" autocapitalize="off" spellcheck="false"></label>
         <div><button class="btn" id="on-join" type="button">Join room</button></div>
       </div>
       <p class="status" id="on-msg" aria-live="polite"></p>
@@ -570,6 +586,7 @@ body{overflow-x:clip}
       <div class="pb-title" id="pb-title"></div>
       <div class="pb-stat" id="pb-stat"></div>
       <button class="btn pl-only" id="pl-hint" type="button">Hint</button>
+      <button class="icon-btn chat-btn" type="button" aria-label="Chat" hidden><svg viewBox="0 0 24 24" fill="none" stroke="#1c232a" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><path d="M4 5h16v11H11l-5 4v-4H4z"/></svg><i class="c-n" hidden></i></button>
       <button class="icon-btn pl-only snd" id="pl-snd" type="button" aria-label="Sound and music"></button>
     </div>
     <div class="banner" id="pl-banner" aria-live="polite"></div>
@@ -604,6 +621,15 @@ body{overflow-x:clip}
   <p class="v-name" id="v-name"></p>
   <p class="v-skip">Tap to continue</p>
 </div>
+<div class="chat" id="chat" hidden>
+  <div class="chat-box" role="dialog" aria-modal="true" aria-labelledby="ch-title">
+    <div class="ch-top"><h2 id="ch-title">Chat</h2><button class="btn btn-ghost" id="ch-off" type="button"></button><button class="icon-btn" id="ch-close" type="button" aria-label="Close chat">✕</button></div>
+    <div class="ch-log" id="ch-log" tabindex="0" role="log" aria-label="Messages"></div>
+    <p class="ch-note" id="ch-note"></p>
+    <div class="reacts" id="ch-emo"></div>
+    <form class="ch-form" id="ch-form"><input type="text" id="ch-in" maxlength="100" placeholder="Write a message" aria-label="Write a message" autocomplete="off" enterkeyhint="send"><button class="btn btn-brass" type="submit">Send</button></form>
+  </div>
+</div>
 <div class="toast" id="toast" hidden></div>
 <div class="sr" id="live" role="status"></div>
 
@@ -624,6 +650,7 @@ const reduceMotion=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-mot
 function show(id){
   endVault(false);const to=$('#'+id),moved=to.hidden;
   document.querySelectorAll('.screen').forEach(s=>{s.hidden=s.id!==id;s.classList.remove('enter');});
+  if(ON.named)drawChatBtn();
   document.body.dataset.s=id;if(id!=='scr-play'){setTint(null);MUS.tense=false;}
   if(moved&&!reduceMotion)to.classList.add('enter');
   closeModal();window.scrollTo(0,0);
@@ -754,7 +781,7 @@ function openVault(o,next){
 }
 function endVault(run){clearTimeout(vaultT);const f=vaultNext;vaultNext=null;$('#vault').hidden=true;$('#v-box').replaceChildren();if(run&&f)f();}
 $('#vault').onclick=()=>{if(Date.now()-vaultAt>250)endVault(true);};
-document.addEventListener('keydown',e=>{if(!vaultNext)return;e.preventDefault();e.stopPropagation();if(!e.repeat&&Date.now()-vaultAt>250)endVault(true);},true);
+document.addEventListener('keydown',e=>{if(!vaultNext||!$('#chat').hidden)return;e.preventDefault();e.stopPropagation();if(!e.repeat&&Date.now()-vaultAt>250)endVault(true);},true);
 /* What the player's own thinking did, in one line. */
 function insight(){
   const n=G.players[0].guesses.length;if(n===1)return 'First try! Luck or genius?';
@@ -977,6 +1004,7 @@ function pressDigit(d){const t=activeInput();if(!t||t.arr.length>=t.len||+d>=t.p
 function pressBack(){const t=activeInput();if(!t||!t.arr.length)return;t.arr.pop();t.redraw();}
 function pressEnter(){const t=activeInput();if(!t||t.arr.length!==t.len)return;t.enter();}
 document.addEventListener('keydown',e=>{
+  if(!$('#chat').hidden){if(e.key==='Escape')closeChat();return;}
   if(e.key==='Escape'&&!$('#modal').hidden){if(MODAL_DISMISS)closeModal();return;}
   if(e.ctrlKey||e.metaKey||e.altKey||(e.target&&/^(INPUT|TEXTAREA)$/.test(e.target.tagName)&&e.target.type!=='checkbox'))return;
   if(!$('#modal').hidden)return;
@@ -1345,7 +1373,7 @@ function renderPlay(){
     op.guesses.forEach((g,i)=>rows.append(rowEl(i+1,g.g.split(''),g.fb,G.len,{compact:true})));
     side.append(rows);
     }
-    if(G.mode==='online'){const rx=el('div','reacts');REACTS.forEach((e,i)=>{const b=el('button',null,e);b.type='button';b.setAttribute('aria-label','Send '+e);b.onclick=()=>sendReact(i);rx.append(b);});side.append(rx);}
+    if(G.mode==='online'&&chatOn()){const rx=el('div','reacts');REACTS.forEach((e,i)=>{const b=el('button',null,e);b.type='button';b.setAttribute('aria-label','Send '+e);b.onclick=()=>sendReact(i);rx.append(b);});side.append(rx);}
   }
   if(info||ASSIST||G.mode!=='online'){
     const t=el('label','toggle');const cb=el('input');cb.type='checkbox';cb.id='assist';cb.checked=ASSIST;cb.onchange=()=>{ASSIST=cb.checked;store.set('assist',ASSIST);renderPlay();const c=$('#assist');if(c)c.focus({preventScroll:true});};
@@ -1372,8 +1400,8 @@ setInterval(()=>{
 let MODAL_DISMISS=false,modalFrom=null,modalOpen=null,modalKey='';
 function closeModal(){
   if($('#modal').hidden)return;
-  $('#modal').hidden=true;MODAL_DISMISS=false;modalKey='';$('.wrap').inert=false;
-  const f=modalFrom;modalFrom=null;if(f&&f.isConnected&&f.offsetParent)f.focus({preventScroll:true});
+  $('#modal').hidden=true;MODAL_DISMISS=false;modalKey='';$('.wrap').inert=!$('#chat').hidden;
+  const f=modalFrom;modalFrom=null;if(f&&f.isConnected&&f.offsetParent&&$('#chat').hidden)f.focus({preventScroll:true});
 }
 function modal(o){
   const wasHidden=$('#modal').hidden,key=o.key?JSON.stringify([o.title,o.text,o.warn,o.reveal,o.buttons.map(b=>b.label)]):'';
@@ -1394,7 +1422,7 @@ function modal(o){
   $('#modal').hidden=false;$('.wrap').inert=true;
   if(news&&o.fresh!==false&&!o.quiet){o.open?SFX.win():SFX.lose();}
   if(wasHidden)$('#md-sheet').scrollTop=0;
-  if(wasHidden||at>=0||news)setTimeout(()=>{const f=bx.children[at]||bx.querySelector('button');if(f&&!$('#modal').hidden)f.focus({preventScroll:true});},30);
+  if(wasHidden||at>=0||news)setTimeout(()=>{const f=bx.children[at]||bx.querySelector('button');if(f&&!$('#modal').hidden&&$('#chat').hidden)f.focus({preventScroll:true});},30);
 }
 $('#modal').addEventListener('click',e=>{if(e.target.id==='modal'&&MODAL_DISMISS)closeModal();});
 
@@ -1658,7 +1686,8 @@ $('#rec-priv').onclick=()=>{
   const ul=el('ul','facts');
   ['There are no accounts, ads or tracking.',
    'Your progress, settings and names stay on this device. If device backup is on, your phone may include them in your own backup.',
-   'Online play sends your nickname, codes, guesses, clues and reactions to the other player through public message servers (EMQX, HiveMQ and Mosquitto). They are encrypted with a key made from the room code, so anyone who has the code could read them.',
+   'Online play sends your nickname, codes, guesses, clues, chat messages and emojis to the other player through public message servers (EMQX, HiveMQ and Mosquitto). They are encrypted with a key made from the room code, so anyone who has the code could read them.',
+   'Chat messages are not saved. They disappear when you leave the room, and you can turn chat off at any time.',
    'Those servers can see your internet address and when you play. The game itself keeps no copy of your matches.',
    'Use a nickname, not your real name. Reset all progress erases what this device has saved.'].forEach(t=>ul.append(el('li',null,t)));
   modal({eyebrow:'Lockduel',title:'Privacy',body:ul,dismiss:true,buttons:[{label:'Got it',fn:closeModal}]});
@@ -1688,7 +1717,7 @@ function hostedRoom(){if(lastHosted)return lastHosted;try{return JSON.parse(sess
 /* A player who reloads tells the other which seat was theirs, so they get it back at once. */
 function lastSeat(role,code){try{const x=JSON.parse(sessionStorage.getItem('vaultbreak.seat.'+role));return x&&x.code===code&&typeof x.id==='string'?x.id:null;}catch(e){return null;}}
 function rememberSeat(role,code,id){try{sessionStorage.setItem('vaultbreak.seat.'+role,JSON.stringify({code,id}));}catch(e){}}
-const REACTS=['👏','😮','😅','🔥','🤔'];
+const REACTS=['👏','😮','😅','🔥','🤔','😂','😎','🥳','😭','😡','👍','👎','❤️','🍀','💀','⏳'];
 function setOnlineAvail(state){
   const b=$('#m-online');
   if(state==='ready'){b.disabled=false;$('#online-tag').textContent='Online';$('#online-desc').textContent='Send a link';}
@@ -1795,9 +1824,9 @@ function openInvite(){
 addEventListener('hashchange',openInvite);
 
 const CODE_CHARS='abcdefghjkmnpqrstuvwxyz23456789';
-function newRoomCode(){let s='';for(let i=0;i<4;i++)s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];return s;}
+function newRoomCode(){let s='';for(let i=0;i<6;i++)s+=CODE_CHARS[Math.floor(Math.random()*CODE_CHARS.length)];return s;}
 function pushPresence(){if(ON.named&&ON.me)ON.named.presence(Object.assign({},ON.me)).catch(()=>{});}
-function sendReact(i){if(!ON.named)return;ON.me.react={e:i,t:Date.now()};pushPresence();toast('You: '+REACTS[i],1500);}
+function sendReact(i){if(!ON.named)return;ON.me.react={e:i,t:Date.now()};pushPresence();chatAdd(true,REACTS[i],true);if($('#chat').hidden)toast('You: '+REACTS[i],1500);}
 $('#on-create').onclick=()=>onlineStart('host',newRoomCode());
 $('#on-join').onclick=()=>{const c=$('#on-code').value.trim().toLowerCase().replace(/[^a-z0-9]/g,'');if(c.length<3){$('#on-msg').textContent='Type the room code your friend gave you.';return;}onlineStart('guest',c);};
 $('#on-code').addEventListener('keydown',e=>{if(e.key==='Enter')$('#on-join').click();});
@@ -1815,7 +1844,7 @@ async function onlineStart(role,code){
   finally{joining=false;}
   if($('#scr-online').hidden){named.leave().catch(()=>{});return;}
   ON.named=named;ON.role=role;ON.code=code;ON.myCode=null;ON.phase='lobby';ON.oppHere=false;ON.lastReact=null;ON.counted=false;ON.oppPeer=null;ON.oppName=null;ON.theirReveal=null;
-  ON.me={v:1,f:2,role,name,epoch:0,ready:false,guesses:[],fb:[]};
+  resetChat();ON.me={v:1,f:2,c:chatOn()?1:0,role,name,epoch:0,ready:false,guesses:[],fb:[]};
   if(role==='host'){
     if(back){ON.me.len=back.len;ON.me.rep=back.rep;ON.me.turns=back.turns;ON.me.same=back.same;}else{ON.me.len=+radio('olen')||4;ON.me.rep=$('#on-rep').checked;ON.me.turns=radio('oturns')==='turns';ON.me.same=ON.me.turns&&radio('ocode')!=='own';}
     rememberHosted({code,len:ON.me.len,rep:ON.me.rep,turns:ON.me.turns,same:ON.me.same});
@@ -1829,7 +1858,7 @@ async function onlineStart(role,code){
   ON.late=false;if(role==='guest')setTimeout(()=>{if(ON.named===named&&ON.phase==='lobby'&&!ON.oppHere){ON.late=true;syncOnline();}},8000);
   ACTIVE=null;show('scr-lobby');syncOnline();
 }
-function leaveOnline(){ON.unsub.forEach(u=>{try{u();}catch(e){}});ON.unsub=[];if(ON.named)ON.named.leave().catch(()=>{});ON.named=null;ON.phase=null;ON.me=null;ON.myCode=null;}
+function leaveOnline(){ON.unsub.forEach(u=>{try{u();}catch(e){}});ON.unsub=[];if(ON.named)ON.named.leave().catch(()=>{});ON.named=null;ON.phase=null;ON.me=null;ON.myCode=null;resetChat();}
 $('#lb-leave').onclick=goMenu;
 $('#lb-link').onclick=()=>{
   const u=inviteLink(ON.code||''),copy=()=>copyText(u).then(()=>toast('Invite link copied. Send it to your friend.'),()=>toast('Copy failed. Send them the room code instead.'));
@@ -1858,7 +1887,8 @@ function syncOnline(){
   const oppName=ON.oppName||'Opponent';
   /* Compare with the last reaction seen, never with this device's clock: clocks differ. */
   if(op&&ON.lastReact===null)ON.lastReact=op.react?opp.peer+op.react.t:'';
-  if(op&&op.react&&Number.isInteger(op.react.e)&&REACTS[op.react.e]&&typeof op.react.t==='number'&&opp.peer+op.react.t!==ON.lastReact){ON.lastReact=opp.peer+op.react.t;toast(oppName+': '+REACTS[op.react.e],2000);SFX.pop();}
+  if(op&&op.react&&Number.isInteger(op.react.e)&&REACTS[op.react.e]&&typeof op.react.t==='number'&&opp.peer+op.react.t!==ON.lastReact){ON.lastReact=opp.peer+op.react.t;if(chatOn()){chatAdd(false,REACTS[op.react.e],true);if($('#chat').hidden)toast(oppName+': '+REACTS[op.react.e],2000);SFX.pop();}}
+  if(opp&&ON.phase!=='lobby')readChat(opp,oppName);
   /* The host names the guest they are playing, so a third person hears the room is full. */
   if(ON.role==='host'&&opp&&ON.me.vs!==opp.peer){ON.me.vs=opp.peer;pushPresence();}
   if(ON.role==='guest'&&(ON.phase==='lobby'||ON.phase==='setcode'||ON.phase==='waitready')&&op&&typeof op.vs==='string'){
@@ -1938,10 +1968,55 @@ function startOnlineGame(oppName){
   G=duelBase({mode:'online',len:S.len,pool:10,rep:S.rep,turns:S.turns,first:(ON.role==='host')===(ON.me.epoch%2===0),players:[{name:'You',guesses:[]},{name:oppName,guesses:[]}]});
   const opp=getOpp();ON.oppPeer=opp?opp.peer:null;ON.theirReveal=null;
   if(S.same){const h=ON.role==='host'?ON.me:opp.presence;G.same=true;G.target=h.target;G.first=(ON.role==='host')===!!h.hostFirst;}
-  ON.phase='play';ON.counted=false;ON.scene=0;ACTIVE='play';show('scr-play');SFX.pop();
+  ON.phase='play';ON.counted=false;ON.scene=0;ACTIVE='play';show('scr-play');drawChatBtn();SFX.pop();
   if(S.turns)toast(G.first?'You go first.':oppName+' goes first.',2600);
   syncOnline();
 }
+/* ---------- chat ---------- */
+/* Messages ride along with everything else a player shares, newest eight at a time, so one lost
+   packet loses nothing. Older copies of the game simply ignore them. */
+const CHAT={log:[],seen:{},unread:0,last:0};
+function chatOn(){return store.get('chatOff',false)!==true;}
+function cleanMsg(x){return Array.from(String(x==null?'':x).replace(/[\p{Cc}\u2028\u2029]+/gu,' ').replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').replace(/(\p{M}{3})\p{M}+/gu,'$1').trim()).slice(0,100).join('');}
+function resetChat(){CHAT.log=[];CHAT.seen={};CHAT.unread=0;if(!$('#chat').hidden)closeChat();drawChatBtn();}
+function drawChatBtn(){document.querySelectorAll('.chat-btn').forEach(b=>{b.hidden=!ON.named||(ON.phase!=='play'&&ON.phase!=='over'&&ON.phase!=='setcode'&&ON.phase!=='waitready');b.setAttribute('aria-label',CHAT.unread?'Chat, '+CHAT.unread+' new':'Chat');const n=b.querySelector('.c-n');n.hidden=!CHAT.unread;n.textContent=CHAT.unread>9?'9+':CHAT.unread;});}
+function chatAdd(me,text,emo){CHAT.log.push({me,text,emo:!!emo});if(CHAT.log.length>80)CHAT.log.shift();if(!me&&$('#chat').hidden)CHAT.unread++;drawChatBtn();if(!$('#chat').hidden)renderChat(true);}
+function readChat(opp,name){
+  const list=opp.presence.chat;if(!Array.isArray(list)){drawChatBtn();if(!$('#chat').hidden)renderChat();return;}
+  const fresh=list.slice(-8).filter(m=>m&&Number.isSafeInteger(m.i)&&typeof m.m==='string'&&m.i>(CHAT.seen[opp.peer]||0)).sort((a,b)=>a.i-b.i);
+  fresh.forEach(m=>{CHAT.seen[opp.peer]=m.i;const t=cleanMsg(m.m);if(!t||!chatOn())return;chatAdd(false,t);say(name+': '+t);SFX.pop();if($('#chat').hidden)toast(name+': '+t,3200);});
+  drawChatBtn();if(!$('#chat').hidden)renderChat();
+}
+function sendChat(x){
+  const t=cleanMsg(x),now=Date.now();if(!t||!ON.named||!ON.me||!chatOn()||now-CHAT.last<500)return false;
+  CHAT.last=now;ON.me.chat=(ON.me.chat||[]).concat({i:now,m:t}).slice(-8);pushPresence();chatAdd(true,t);SFX.key();return true;
+}
+function renderChat(jump){
+  const on=chatOn(),opp=getOpp(),c=opp?opp.presence.c:null,name=ON.oppName||'your friend',log=$('#ch-log'),low=jump||log.scrollHeight-log.scrollTop-log.clientHeight<40;
+  $('#ch-title').textContent='Chat with '+name;$('#ch-off').textContent=on?'Turn off':'Turn on';
+  const tip=el('p','tip',on?'Anyone with the room code can read this chat. Keep your full name, address and phone number private.':'Chat is off. You will not see messages or emojis from anyone.');
+  log.replaceChildren(tip,...(on?CHAT.log:[]).map(m=>{const p=el('p',(m.me?'me':'')+(m.emo?' emo':''),m.text);p.prepend(el('span','sr',(m.me?'You':name)+': '));return p;}));
+  $('#ch-note').textContent=!on?'':!opp?name+' is not in the room right now.':c===0?name+' has turned chat off.':c!==1?name+' has an older version of the game and cannot see chat.':'';
+  $('#ch-form').hidden=$('#ch-emo').hidden=!on;if(low)log.scrollTop=log.scrollHeight;
+}
+function openChat(){
+  if(!ON.named)return;CHAT.unread=0;$('#chat').hidden=false;$('.wrap').inert=true;$('#modal').inert=true;drawChatBtn();renderChat(true);fitChat();
+  (matchMedia('(pointer:fine)').matches&&chatOn()?$('#ch-in'):$('#ch-close')).focus({preventScroll:true});
+}
+function closeChat(){
+  $('#chat').hidden=true;$('#modal').inert=false;$('.wrap').inert=!$('#modal').hidden;
+  const f=$('#modal').hidden?[...document.querySelectorAll('.chat-btn')].find(b=>b.offsetParent):[...$('#md-btns').children].find(b=>/^Chat/.test(b.textContent));
+  if(f){if(!$('#modal').hidden)f.textContent='Chat';f.focus({preventScroll:true});}
+}
+/* On iPhones the keyboard slides over the page, so keep the box above it. */
+function fitChat(){const v=window.visualViewport;if(!v||$('#chat').hidden)return;const c=$('#chat');c.style.top=v.offsetTop+'px';c.style.bottom='auto';c.style.height=v.height+'px';c.style.boxSizing='border-box';$('#ch-log').scrollTop=1e6;}
+if(window.visualViewport){visualViewport.addEventListener('resize',fitChat);visualViewport.addEventListener('scroll',fitChat);}
+document.querySelectorAll('.chat-btn').forEach(b=>{b.onclick=openChat;});
+$('#ch-close').onclick=closeChat;$('#chat').onclick=e=>{if(e.target===$('#chat'))closeChat();};
+$('#ch-form').onsubmit=e=>{e.preventDefault();if(sendChat($('#ch-in').value))$('#ch-in').value='';};
+$('#ch-off').onclick=()=>{store.set('chatOff',chatOn());if(ON.me){ON.me.c=chatOn()?1:0;if(!chatOn())delete ON.me.chat;if(ON.named&&!chatOn())ON.named.presence({chat:null}).catch(()=>{});pushPresence();}renderChat(true);};
+REACTS.forEach((e,i)=>{const b=el('button',null,e);b.type='button';b.setAttribute('aria-label','Send '+e);b.onclick=()=>sendReact(i);$('#ch-emo').append(b);});
+
 function showOnlineResult(op,oe,oppName,o){
   if(ON.scene===1)return;
   if(!ON.scene&&o.winners.includes(0)){const game=G;ON.scene=1;openVault({code:G.players[0].guesses.slice(-1)[0].g,prize:treasure(38)},()=>{ON.scene=2;if(G===game)syncOnline();});return;}
@@ -1958,7 +2033,7 @@ function showOnlineResult(op,oe,oppName,o){
   const wantsRematch=op&&oe>ON.me.epoch;
   modal({key:true,eyebrow:'Online · room '+ON.code,title,text:text+(wantsRematch?' '+oppName+' wants a rematch.':''),quiet:ON.scene===2,open:won!==false,
     reveal:G.same?[['The code',G.target]]:[['Your code',ON.myCode],[oppName+"'s code",theirCode||(op?'revealing…':'left the room')]],warn,
-    buttons:[{label:wantsRematch?'Accept rematch':'Rematch',fn:onlineRematch},{label:'Leave room',fn:goMenu}]});
+    buttons:[{label:wantsRematch?'Accept rematch':'Rematch',fn:onlineRematch},{label:CHAT.unread?'Chat ('+CHAT.unread+')':'Chat',fn:openChat},{label:'Leave room',fn:goMenu}]});
 }
 function onlineRematch(){
   const opp=getOpp();const oe=opp&&Number.isInteger(opp.presence.epoch)?opp.presence.epoch:-1;
@@ -1977,6 +2052,7 @@ setInterval(()=>{if(!document.hidden&&!$('#scr-menu').hidden&&shownDay!==dayKey(
 /* ---------- Android back button ---------- */
 let backAt=0;
 function goBack(){
+  if(!$('#chat').hidden){closeChat();return;}
   if(vaultNext){endVault(true);return;}
   if(!$('#modal').hidden&&MODAL_DISMISS){closeModal();return;}
   if(!$('#scr-menu').hidden){if(NATIVE&&NATIVE.App)NATIVE.App.minimizeApp().catch(()=>{});return;}
